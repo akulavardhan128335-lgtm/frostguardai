@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#06101f" />
+  <meta name="description" content="FrostGuard AI — Winter Preparedness Assistant with live weather intelligence, explainable cold-weather risk assessment, and guided safety advice." />
+  <title>FrostGuard AI — Winter Preparedness Assistant</title>
+
+  <!-- Google Fonts: Manrope (Display/Numbers) & DM Sans (UI/Body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+            display: ['"Manrope"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            arctic: {
+              950: '#06101f',
+              900: '#0a182d',
+              800: '#0d2138',
+              700: '#132d4a',
+              cyan: '#67e8f9',
+              ice: '#bae6fd',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse 80% 50% at 80% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 10% 35%, rgba(34, 211, 238, 0.08), transparent 55%),
+        linear-gradient(180deg, #06101f 0%, #09172a 48%, #0d2138 100%);
+      color: #eef6ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle atmospheric frost canvas */
+    #frost-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glassmorphic surface with crisp top-edge highlight */
+    .glass-card {
+      background: linear-gradient(155deg, rgba(16, 36, 61, 0.78) 0%, rgba(9, 22, 40, 0.84) 100%);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(186, 230, 253, 0.11);
+      box-shadow:
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+        0 20px 50px -15px rgba(2, 8, 18, 0.65);
+    }
+
+    .glass-nav {
+      background: rgba(6, 16, 31, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(186, 230, 253, 0.09);
+    }
+
+    .glass-subtle {
+      background: rgba(15, 34, 58, 0.52);
+      border: 1px solid rgba(186, 230, 253, 0.09);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+
+    /* Custom subtle scrollbar for chat */
+    .chat-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .chat-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+
+    /* Floating subtle animation for hero snapshot card */
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .float-slow {
+      animation: gentleFloat 6s ease-in-out infinite;
+    }
+
+    /* Typing dots animation */
+    @keyframes typingBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+    .typing-dot {
+      animation: typingBounce 1.2s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+    /* Smooth gauge needle/arc transition */
+    #gauge-arc-fill {
+      transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+    #checklist-ring {
+      transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyan-400/25 selection:text-cyan-100">
+
+  <!-- Atmospheric Frost/Snow Particle Layer -->
+  <canvas id="frost-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main Content Wrapper -->
+  <div class="relative z-10 flex flex-col min-h-screen">
+
+    <!-- 1. Sticky Glass Navigation Header -->
+    <header class="sticky top-0 z-40 glass-nav">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
+        <!-- Brand Mark -->
+        <a href="#" class="flex items-center gap-3 group focus:outline-none">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 to-sky-600/20 border border-cyan-300/30 flex items-center justify-center shadow-inner group-hover:border-cyan-300/60 transition">
+            <!-- Custom SVG Crystal-Shield Icon -->
+            <svg class="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5L4.5 5.5v6.2c0 4.7 3.2 8.8 7.5 9.8 4.3-1 7.5-5.1 7.5-9.8V5.5L12 2.5z" fill="rgba(103,232,249,0.1)"/>
+              <path d="M12 7.5v9M8.5 9.75l7 4.5M15.5 9.75l-7 4.5"/>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <span class="font-display font-extrabold text-lg sm:text-xl tracking-tight text-white">FrostGuard<span class="text-cyan-300"> AI</span></span>
+            <span class="hidden sm:block text-[10px] uppercase tracking-[0.18em] text-slate-400 font-medium">Winter Preparedness</span>
+          </div>
+        </a>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <a href="#dashboard" class="hover:text-white transition">Dashboard</a>
+          <a href="#risk" class="hover:text-white transition">Risk &amp; Advice</a>
+          <a href="#checklist" class="hover:text-white transition">Checklist</a>
+          <a href="#assistant" class="hover:text-white transition">Assistant</a>
+        </nav>
+
+        <!-- Live Feed Status Pill -->
+        <div id="connection-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[11px] font-semibold tracking-wider text-emerald-300 uppercase">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+          </span>
+          <span id="connection-label">Live Weather</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pb-16">
+
+      <!-- 2. Hero Section with Instant Search & Live Snapshot -->
+      <section class="pt-10 pb-12 sm:pt-14 sm:pb-16 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <!-- Left: Headline + Search -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-400/10 border border-cyan-300/20 text-[11px] font-semibold tracking-[0.16em] text-cyan-200 uppercase">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-300"></span>
+            Real-Time Cold Weather Intelligence
+          </div>
+
+          <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-[3.5rem] leading-[1.06] tracking-tight text-white">
+            Stay ahead of the cold, <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-300 to-indigo-200">with clarity.</span>
+          </h1>
+
+          <p class="text-slate-300/90 text-base sm:text-lg leading-relaxed max-w-xl">
+            Live local weather translated into an explainable preparedness score, practical actions, and guided safety advice—so you know what the forecast actually means for your day.
+          </p>
+
+          <!-- Glassmorphic Search Bar -->
+          <form id="search-form" class="glass-card rounded-2xl p-2 flex items-center gap-2 max-w-xl focus-within:border-cyan-300/45 transition">
+            <div class="pl-3 text-slate-400">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5"></circle>
+                <path d="M20 20l-3.5-3.5"></path>
+              </svg>
+            </div>
+            <input
+              id="city-input"
+              type="text"
+              value="Rajkot"
+              placeholder="Search any city (e.g. Rajkot, Shimla, Reykjavik)..."
+              aria-label="City name"
+              required
+              minlength="2"
+              class="w-full bg-transparent text-white placeholder-slate-400 text-sm sm:text-base px-2 py-2.5 focus:outline-none"
+            />
+            <button
+              id="analyze-btn"
+              type="submit"
+              class="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-cyan-300 to-sky-400 hover:from-cyan-200 hover:to-sky-300 active:scale-[0.99] transition shadow-lg shadow-cyan-500/20 disabled:opacity-60 cursor-pointer"
+            >
+              <span>Analyze</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 5l7 7-7 7"/>
+              </svg>
+            </button>
+          </form>
+
+          <!-- One-Click Quick-Test City Pills -->
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-xs text-slate-400 mr-1">Quick test:</span>
+            <button type="button" data-city="Rajkot" class="city-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">Rajkot</button>
+            <button type="button" data-city="Shimla" class="city-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">Shimla</button>
+            <button type="button" data-city="Leh" class="city-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">Leh</button>
+            <button type="button" data-city="New York" class="city-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">New York</button>
+            <button type="button" data-city="Reykjavik" class="city-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">Reykjavik</button>
+          </div>
+        </div>
+
+        <!-- Right: Floating Live Snapshot Preview Glass Card -->
+        <div class="lg:col-span-5">
+          <div class="glass-card rounded-3xl p-6 sm:p-7 relative overflow-hidden float-slow">
+            <div class="absolute -top-16 -right-16 w-44 h-44 rounded-full bg-cyan-400/15 blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center justify-between gap-3 mb-5">
+              <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Live Snapshot</span>
+              <span id="hero-risk-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-700/60 text-slate-200 border border-white/10">
+                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                Loading…
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <div id="hero-city" class="font-display font-bold text-xl text-white">Rajkot</div>
+                <div id="hero-temp" class="font-display font-extrabold text-5xl sm:text-6xl tracking-tight text-white mt-1">--°</div>
+                <div id="hero-caption" class="text-sm text-cyan-200/80 mt-1">Fetching live feed…</div>
+              </div>
+              <div id="hero-weather-icon" class="w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center text-cyan-300 shrink-0">
+                <!-- Dynamic SVG -->
+              </div>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-white/10 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-xl bg-cyan-400/10 border border-cyan-300/20 flex items-center justify-center shrink-0 text-cyan-300 mt-0.5">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Key Safety Cue</div>
+                <p id="hero-cue" class="text-sm text-slate-200 leading-snug mt-0.5">Analyzing current temperature, wind chill, and precipitation…</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Global Error / Loading Banner -->
+      <div id="error-box" class="hidden mb-6 p-4 rounded-2xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-sm flex items-center gap-3" role="alert">
+        <svg class="w-5 h-5 shrink-0 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+        </svg>
+        <span id="error-text"></span>
+      </div>
+
+      <div id="loading-bar" class="hidden mb-6 p-3.5 rounded-2xl glass-subtle text-cyan-200 text-sm flex items-center gap-3">
+        <span class="w-4 h-4 rounded-full border-2 border-cyan-300/30 border-t-cyan-300 animate-spin"></span>
+        <span>Fetching live weather and computing FrostGuard preparedness assessment…</span>
+      </div>
+
+      <!-- 3. Weather Intelligence & Explainable Risk Dashboard -->
+      <section id="dashboard" class="scroll-mt-24 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-300">Weather Intelligence</span>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-1">Current Conditions &amp; Risk</h2>
+          </div>
+          <div id="location-label" class="text-sm text-slate-400 font-medium">Waiting for location…</div>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-6">
+          <!-- Main Current Conditions Card (7 cols) -->
+          <article class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Live Observation</span>
+                <span id="observed-at" class="text-xs text-slate-400">—</span>
+              </div>
+
+              <div class="flex items-center justify-between gap-4 my-6">
+                <div>
+                  <div id="temperature" class="font-display font-extrabold text-6xl sm:text-7xl tracking-tight text-white">--°</div>
+                  <div id="weather-caption" class="text-base text-cyan-200/90 font-medium mt-1">Loading conditions…</div>
+                </div>
+                <div id="main-weather-icon" class="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center text-cyan-300 shrink-0">
+                  <!-- Dynamic SVG -->
+                </div>
+              </div>
+
+              <!-- 4 Stat Tiles -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="glass-subtle rounded-2xl p-3.5">
+                  <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                    <svg class="w-3.5 h-3.5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+                    Feels Like
+                  </div>
+                  <div id="feels-like" class="font-display font-bold text-lg text-white mt-1.5">--°C</div>
+                </div>
+
+                <div class="glass-subtle rounded-2xl p-3.5">
+                  <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                    <svg class="w-3.5 h-3.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                    Humidity
+                  </div>
+                  <div id="humidity" class="font-display font-bold text-lg text-white mt-1.5">--%</div>
+                </div>
+
+                <div class="glass-subtle rounded-2xl p-3.5">
+                  <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                    <svg class="w-3.5 h-3.5 text-teal-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+                    Wind
+                  </div>
+                  <div id="wind" class="font-display font-bold text-lg text-white mt-1.5">-- km/h</div>
+                </div>
+
+                <div class="glass-subtle rounded-2xl p-3.5">
+                  <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                    <svg class="w-3.5 h-3.5 text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 16.2A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"/><path d="M8 19v2m4-4v4m4-2v2"/></svg>
+                    Precip.
+                  </div>
+                  <div id="precipitation" class="font-display font-bold text-lg text-white mt-1.5">-- mm</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Today's Temperature Range Bar -->
+            <div class="mt-6 pt-5 border-t border-white/10">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
+                <span class="uppercase tracking-wider font-semibold text-slate-400">Today's Temperature Range</span>
+                <span class="inline-flex items-center gap-1.5 text-sky-300 font-medium">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                  Precip. Chance: <strong id="rain-chance" class="text-white">--%</strong>
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <span id="min-temp" class="font-display font-bold text-sm text-sky-300 w-12">--°</span>
+                <div class="relative flex-1 h-2.5 rounded-full bg-slate-800/90 overflow-visible">
+                  <div class="absolute inset-0 rounded-full bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 opacity-80"></div>
+                  <div id="temp-marker" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-slate-900 shadow-md transition-all duration-500" style="left: 50%;" title="Current Temperature"></div>
+                </div>
+                <span id="max-temp" class="font-display font-bold text-sm text-amber-200 w-12 text-right">--°</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Explainable FrostGuard Risk Panel (5 cols) -->
+          <article id="risk" class="lg:col-span-5 glass-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between scroll-mt-24">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Explainable Risk Score</span>
+                <span class="text-[11px] text-slate-400">Heuristic v1</span>
+              </div>
+
+              <!-- Semicircular SVG Gauge -->
+              <div class="flex flex-col items-center mt-4 mb-3">
+                <div class="relative w-52 h-28 flex items-end justify-center">
+                  <svg viewBox="0 0 200 110" class="w-full h-full overflow-visible" aria-hidden="true">
+                    <!-- Background Arc -->
+                    <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="14" stroke-linecap="round"/>
+                    <!-- Active Fill Arc (Length = PI * 80 ≈ 251.3) -->
+                    <path id="gauge-arc-fill" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#34d399" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+                  </svg>
+                  <div class="absolute bottom-0 text-center">
+                    <div id="risk-level" class="font-display font-extrabold text-3xl text-white leading-none">Analyzing</div>
+                    <div id="risk-score-label" class="text-[11px] uppercase tracking-widest text-slate-400 mt-1">Preparedness Index</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Contributing Factors Pills -->
+              <div class="mt-4">
+                <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Contributing Factors</div>
+                <div id="risk-factors" class="flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-1 rounded-full text-xs bg-white/5 text-slate-300 border border-white/10">Evaluating…</span>
+                </div>
+              </div>
+
+              <!-- Plain-English Risk Summary -->
+              <p id="risk-summary" class="text-sm text-slate-300 leading-relaxed mt-3.5">
+                Searching live conditions to explain which weather factors affect your cold-weather readiness.
+              </p>
+            </div>
+
+            <!-- Recommended Actions Right Now -->
+            <div class="mt-5 pt-4 border-t border-white/10">
+              <div class="text-[10px] uppercase tracking-wider font-semibold text-cyan-300 mb-2.5">Recommended Actions Right Now</div>
+              <ul id="risk-recommendations" class="space-y-2 text-xs sm:text-sm text-slate-200">
+                <li class="flex items-start gap-2">
+                  <span class="text-cyan-300 mt-0.5">•</span>
+                  <span>Waiting for live weather data…</span>
+                </li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 4. Interactive Readiness Checklist -->
+      <section id="checklist" class="scroll-mt-24 mt-16 sm:mt-20 grid lg:grid-cols-12 gap-8 items-center">
+        <!-- Left Column: Progress Ring & Encouraging Copy -->
+        <div class="lg:col-span-5 space-y-5">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-300">Personal Readiness</span>
+          <h2 class="font-display font-bold text-3xl sm:text-4xl text-white leading-tight">Your winter<br/>readiness checklist.</h2>
+          <p id="checklist-status-copy" class="text-slate-300 text-sm sm:text-base leading-relaxed">
+            Small steps make cold weather much easier to handle. Tick off each item as you prepare for the day.
+          </p>
+
+          <div class="glass-card rounded-2xl p-5 flex items-center gap-5 max-w-sm">
+            <!-- Circular Progress SVG -->
+            <div class="relative w-16 h-16 shrink-0">
+              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="6"/>
+                <circle id="checklist-ring" cx="32" cy="32" r="26" fill="none" stroke="#67e8f9" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36"/>
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-sm text-white">
+                <span id="checklist-percent">0%</span>
+              </div>
+            </div>
+            <div class="flex-1">
+              <div id="checklist-progress" class="font-display font-bold text-lg text-white">0 of 5 ready</div>
+              <button id="reset-checklist" type="button" class="text-xs text-slate-400 hover:text-cyan-300 underline underline-offset-4 mt-1 transition cursor-pointer">
+                Reset checklist
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: 5 Interactive Checklist Cards -->
+        <div class="lg:col-span-7 glass-card rounded-3xl p-4 sm:p-6 divide-y divide-white/10">
+          <label class="checklist-row flex items-center gap-4 py-4 px-2 rounded-xl hover:bg-white/[0.03] transition cursor-pointer">
+            <input type="checkbox" data-check-id="forecast" class="peer sr-only" />
+            <span class="w-6 h-6 rounded-lg border border-slate-500 peer-checked:bg-emerald-400 peer-checked:border-emerald-400 flex items-center justify-center transition shrink-0">
+              <svg class="w-3.5 h-3.5 text-slate-950 opacity-0 peer-checked:opacity-100 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>
+            <span class="w-9 h-9 rounded-xl bg-sky-400/10 border border-sky-300/20 flex items-center justify-center text-sky-300 shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2"/></svg>
+            </span>
+            <span class="flex-1 peer-checked:opacity-55 transition">
+              <span class="block font-semibold text-sm text-white peer-checked:line-through">Check the forecast</span>
+              <span class="block text-xs text-slate-400 mt-0.5">Review hourly temperature drops, wind speed, and precipitation before heading out.</span>
+            </span>
+          </label>
+
+          <label class="checklist-row flex items-center gap-4 py-4 px-2 rounded-xl hover:bg-white/[0.03] transition cursor-pointer">
+            <input type="checkbox" data-check-id="layers" class="peer sr-only" />
+            <span class="w-6 h-6 rounded-lg border border-slate-500 peer-checked:bg-emerald-400 peer-checked:border-emerald-400 flex items-center justify-center transition shrink-0">
+              <svg class="w-3.5 h-3.5 text-slate-950 opacity-0 peer-checked:opacity-100 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>
+            <span class="w-9 h-9 rounded-xl bg-cyan-400/10 border border-cyan-300/20 flex items-center justify-center text-cyan-300 shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            </span>
+            <span class="flex-1 peer-checked:opacity-55 transition">
+              <span class="block font-semibold text-sm text-white">Prepare warm layers</span>
+              <span class="block text-xs text-slate-400 mt-0.5">Use a breathable base, insulating mid-layer, and wind-resistant outer shell.</span>
+            </span>
+          </label>
+
+          <label class="checklist-row flex items-center gap-4 py-4 px-2 rounded-xl hover:bg-white/[0.03] transition cursor-pointer">
+            <input type="checkbox" data-check-id="dry" class="peer sr-only" />
+            <span class="w-6 h-6 rounded-lg border border-slate-500 peer-checked:bg-emerald-400 peer-checked:border-emerald-400 flex items-center justify-center transition shrink-0">
+              <svg class="w-3.5 h-3.5 text-slate-950 opacity-0 peer-checked:opacity-100 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>
+            <span class="w-9 h-9 rounded-xl bg-indigo-400/10 border border-indigo-300/20 flex items-center justify-center text-indigo-300 shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 12a11.05 11.05 0 0 0-22 0zm-5 7a3 3 0 0 1-6 0v-7"/></svg>
+            </span>
+            <span class="flex-1 peer-checked:opacity-55 transition">
+              <span class="block font-semibold text-sm text-white">Keep clothing dry</span>
+              <span class="block text-xs text-slate-400 mt-0.5">Pack waterproof outerwear and extra dry socks if rain or snow is expected.</span>
+            </span>
+          </label>
+
+          <label class="checklist-row flex items-center gap-4 py-4 px-2 rounded-xl hover:bg-white/[0.03] transition cursor-pointer">
+            <input type="checkbox" data-check-id="journey" class="peer sr-only" />
+            <span class="w-6 h-6 rounded-lg border border-slate-500 peer-checked:bg-emerald-400 peer-checked:border-emerald-400 flex items-center justify-center transition shrink-0">
+              <svg class="w-3.5 h-3.5 text-slate-950 opacity-0 peer-checked:opacity-100 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>
+            <span class="w-9 h-9 rounded-xl bg-amber-400/10 border border-amber-300/20 flex items-center justify-center text-amber-300 shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+            </span>
+            <span class="flex-1 peer-checked:opacity-55 transition">
+              <span class="block font-semibold text-sm text-white">Plan your journey</span>
+              <span class="block text-xs text-slate-400 mt-0.5">Check local road advisories, charge your phone, and allow extra travel time.</span>
+            </span>
+          </label>
+
+          <label class="checklist-row flex items-center gap-4 py-4 px-2 rounded-xl hover:bg-white/[0.03] transition cursor-pointer">
+            <input type="checkbox" data-check-id="community" class="peer sr-only" />
+            <span class="w-6 h-6 rounded-lg border border-slate-500 peer-checked:bg-emerald-400 peer-checked:border-emerald-400 flex items-center justify-center transition shrink-0">
+              <svg class="w-3.5 h-3.5 text-slate-950 opacity-0 peer-checked:opacity-100 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>
+            <span class="w-9 h-9 rounded-xl bg-emerald-400/10 border border-emerald-300/20 flex items-center justify-center text-emerald-300 shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            </span>
+            <span class="flex-1 peer-checked:opacity-55 transition">
+              <span class="block font-semibold text-sm text-white">Check on someone</span>
+              <span class="block text-xs text-slate-400 mt-0.5">Reach out to older relatives, neighbors, or anyone who may need extra support.</span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <!-- 5. Guided Winter Safety Assistant -->
+      <section id="assistant" class="scroll-mt-24 mt-16 sm:mt-20 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-300">Guided Safety Assistant</span>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mt-1">Ask FrostGuard.</h2>
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-xs text-cyan-200/80 bg-cyan-400/10 border border-cyan-300/20 px-3 py-1 rounded-full self-start sm:self-auto">
+            Context-Aware Rule Engine
+          </span>
+        </div>
+
+        <div class="glass-card rounded-3xl overflow-hidden">
+          <!-- Messages Area -->
+          <div id="chat-messages" class="chat-scroll h-80 sm:h-96 overflow-y-auto p-5 sm:p-6 space-y-4">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-cyan-400/15 border border-cyan-300/25 flex items-center justify-center text-cyan-300 shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2.5L4.5 5.5v6.2c0 4.7 3.2 8.8 7.5 9.8 4.3-1 7.5-5.1 7.5-9.8V5.5L12 2.5z"/>
+                </svg>
+              </div>
+              <div class="glass-subtle rounded-2xl rounded-tl-sm px-4 py-3 max-w-2xl">
+                <div class="text-xs font-semibold text-cyan-300 mb-1">FrostGuard Assistant</div>
+                <p class="text-sm text-slate-200 leading-relaxed">
+                  Hi! I can help you plan clothing layers, winter travel, household readiness, and cold-weather safety based on the city you're viewing. What would you like to know?
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Prompt Chips -->
+          <div class="px-5 sm:px-6 pb-3 flex flex-wrap gap-2">
+            <button type="button" data-prompt="What should I wear right now?" class="prompt-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">
+              What should I wear?
+            </button>
+            <button type="button" data-prompt="Give me a winter travel checklist." class="prompt-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">
+              Winter travel checklist
+            </button>
+            <button type="button" data-prompt="How can I help older family members stay prepared?" class="prompt-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/5 hover:bg-cyan-400/15 border border-white/10 hover:border-cyan-300/35 text-slate-200 transition cursor-pointer">
+              Help older family members
+            </button>
+            <button type="button" data-prompt="What are the cold emergency warning signs like frostbite or hypothermia?" class="prompt-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 text-rose-200 transition cursor-pointer">
+              Cold emergency warning signs
+            </button>
+          </div>
+
+          <!-- Chat Input Form -->
+          <form id="chat-form" class="border-t border-white/10 p-3.5 sm:p-4 flex items-center gap-3 bg-slate-950/35">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="Ask about clothing, travel, home prep, or cold safety…"
+              maxlength="600"
+              required
+              class="flex-1 bg-transparent text-sm text-white placeholder-slate-400 px-3 py-2 focus:outline-none"
+            />
+            <button
+              type="submit"
+              aria-label="Send message"
+              class="w-10 h-10 rounded-xl bg-gradient-to-r from-cyan-300 to-sky-400 hover:from-cyan-200 hover:to-sky-300 text-slate-950 flex items-center justify-center shrink-0 transition cursor-pointer shadow-md shadow-cyan-500/20"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7"/>
+              </svg>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 6. Honest Transparency Notice -->
+      <section class="mt-12 p-5 rounded-2xl glass-subtle text-xs text-slate-400 leading-relaxed flex items-start gap-3">
+        <svg class="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
+        </svg>
+        <p>
+          <strong class="text-slate-200">Transparency &amp; Safety Notice:</strong> FrostGuard AI is an educational winter preparedness prototype. Its risk score uses a transparent heuristic—not an official meteorological warning system or medical device—and its assistant is a guided rule-based engine. Live weather and geocoding data are powered by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline">Open-Meteo</a>. Always follow local official alerts and seek urgent medical care in an emergency.
+        </p>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/10 py-6 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+        <div class="flex items-center gap-2 font-display font-bold text-slate-200">
+          <span class="text-cyan-300">FrostGuard AI</span>
+          <span class="text-slate-600">•</span>
+          <span class="font-sans font-normal text-slate-400">Winter Preparedness Assistant</span>
+        </div>
+        <div>Built for Amazon Hackathon · Live data via Open-Meteo</div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Atmospheric HTML5 Canvas (Subtle Frost / Snow Micro-Particles)
+    // =========================================================================
+    const canvas = document.getElementById("frost-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    let currentRiskMode = "Low"; // "Low" | "Moderate" | "High"
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      initParticles();
+    }
+
+    function getTargetParticleCount() {
+      const base = Math.min(Math.floor(window.innerWidth / 28), 45);
+      if (currentRiskMode === "High") return Math.floor(base * 2.1);
+      if (currentRiskMode === "Moderate") return Math.floor(base * 1.4);
+      return Math.max(14, Math.floor(base * 0.75));
+    }
+
+    function createParticle(randomY = false) {
+      const speedMult = currentRiskMode === "High" ? 1.8 : currentRiskMode === "Moderate" ? 1.2 : 0.7;
+      return {
+        x: Math.random() * canvas.width,
+        y: randomY ? Math.random() * canvas.height : -10,
+        r: Math.random() * 1.9 + 0.6,
+        vy: (Math.random() * 0.45 + 0.2) * speedMult,
+        vx: (Math.random() - 0.5) * 0.35 * speedMult,
+        alpha: Math.random() * 0.35 + 0.12
+      };
+    }
+
+    function initParticles() {
+      const target = getTargetParticleCount();
+      particles = Array.from({ length: target }, () => createParticle(true));
+    }
+
+    function animateCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const target = getTargetParticleCount();
+      if (particles.length < target) particles.push(createParticle(false));
+      if (particles.length > target) particles.pop();
+
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y > canvas.height + 10) {
+          p.y = -10;
+          p.x = Math.random() * canvas.width;
+        }
+        if (p.x < -10) p.x = canvas.width + 10;
+        if (p.x > canvas.width + 10) p.x = -10;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(186, 230, 253, ${p.alpha})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(animateCanvas);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("load", () => {
+      resizeCanvas();
+      animateCanvas();
+    });
+
+    // =========================================================================
+    // 2. Custom Inline SVG Weather Icons
+    // =========================================================================
+    function getWeatherSVG(code) {
+      // Clear sky
+      if (code === 0) {
+        return `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_16px_rgba(251,191,36,0.35)]" fill="none">
+          <circle cx="32" cy="32" r="13" fill="#fbbf24" fill-opacity="0.9"/>
+          <g stroke="#fde68a" stroke-width="3" stroke-linecap="round">
+            <path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4.2 4.2M44.8 44.8L49 49M49 15l-4.2 4.2M19.2 44.8L15 49"/>
+          </g>
+        </svg>`;
+      }
+      // Partly cloudy / Overcast
+      if ([1, 2, 3].includes(code)) {
+        return `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_14px_rgba(103,232,249,0.28)]" fill="none">
+          <circle cx="24" cy="24" r="9" fill="#fbbf24" fill-opacity="0.85"/>
+          <path d="M22 46h24a10 10 0 0 0 1.5-19.88A13 13 0 0 0 22.3 29.5 8.5 8.5 0 0 0 22 46z" fill="#bae6fd" fill-opacity="0.92"/>
+        </svg>`;
+      }
+      // Fog
+      if ([45, 48].includes(code)) {
+        return `<svg viewBox="0 0 64 64" class="w-full h-full" fill="none">
+          <path d="M18 34h28a8 8 0 0 0 1.2-15.9A11 11 0 0 0 25.8 20.5 7 7 0 0 0 18 34z" fill="#94a3b8" fill-opacity="0.85"/>
+          <path d="M14 42h36M18 49h28" stroke="#bae6fd" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.8"/>
+        </svg>`;
+      }
+      // Snow
+      if ([71, 73, 75, 77, 85, 86].includes(code)) {
+        return `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_16px_rgba(103,232,249,0.45)]" fill="none">
+          <path d="M18 35h28a8.5 8.5 0 0 0 1.2-16.9A11.5 11.5 0 0 0 24.8 21 7.5 7.5 0 0 0 18 35z" fill="#e0f2fe" fill-opacity="0.92"/>
+          <g fill="#67e8f9">
+            <circle cx="22" cy="44" r="2.6"/><circle cx="32" cy="48" r="2.6"/><circle cx="42" cy="44" r="2.6"/>
+            <circle cx="27" cy="54" r="2.2"/><circle cx="37" cy="54" r="2.2"/>
+          </g>
+        </svg>`;
+      }
+      // Thunderstorm
+      if ([95, 96, 99].includes(code)) {
+        return `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_16px_rgba(251,191,36,0.35)]" fill="none">
+          <path d="M18 34h28a8.5 8.5 0 0 0 1.2-16.9A11.5 11.5 0 0 0 24.8 20 7.5 7.5 0 0 0 18 34z" fill="#94a3b8"/>
+          <path d="M33 34l-6 11h6l-3 10 10-13h-6l4-8h-5z" fill="#fbbf24"/>
+        </svg>`;
+      }
+      // Rain / Drizzle default
+      return `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_14px_rgba(56,189,248,0.35)]" fill="none">
+        <path d="M18 34h28a8.5 8.5 0 0 0 1.2-16.9A11.5 11.5 0 0 0 24.8 20 7.5 7.5 0 0 0 18 34z" fill="#bae6fd" fill-opacity="0.9"/>
+        <path d="M23 41l-2.5 8M33 41l-2.5 10M43 41l-2.5 8" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    function weatherDescription(code) {
+      if (code === 0) return "Clear sky";
+      if ([1, 2, 3].includes(code)) return "Partly cloudy to overcast";
+      if ([45, 48].includes(code)) return "Foggy conditions";
+      if ([51, 53, 55, 56, 57].includes(code)) return "Light drizzle";
+      if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "Rain showers";
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return "Snowfall";
+      if ([95, 96, 99].includes(code)) return "Thunderstorm";
+      return "Current conditions";
+    }
+
+    // =========================================================================
+    // 3. Dual-Mode Weather & Explainable Heuristic Engine
+    // =========================================================================
+    const API_BASE = window.FROSTGUARD_CONFIG?.API_BASE_URL
+      ? window.FROSTGUARD_CONFIG.API_BASE_URL.replace(/\/$/, "")
+      : null;
+
+    let latestData = null;
+    let usingBackend = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function evaluateColdHeuristic(current, today) {
+      let score = 12;
+      const factors = [];
+      const reasons = [];
+      const recommendations = [];
+
+      const temp = current.temperature_c;
+      const feels = current.feels_like_c;
+      const wind = current.wind_kmh || 0;
+      const precip = current.precipitation_mm || 0;
+      const isSnow = [71, 73, 75, 77, 85, 86].includes(current.weather_code);
+
+      if (temp <= 0 || feels <= -2) {
+        score += 55;
+        factors.push("Freezing Temperatures");
+        reasons.push(`Sub-zero or freezing conditions (${Math.round(temp)}°C, feels like ${feels.toFixed(1)}°C) significantly increase cold-exposure risk.`);
+        recommendations.push("Wear thermal base layers, insulated outerwear, gloves, and a warm hat.");
+      } else if (temp <= 10 || feels <= 8) {
+        score += 32;
+        factors.push("Chilly Air");
+        reasons.push(`Cool temperatures (${Math.round(temp)}°C, feels like ${feels.toFixed(1)}°C) call for layered clothing.`);
+        recommendations.push("Dress in warm, removable layers—especially for morning and evening hours.");
+      } else {
+        factors.push("Mild Temperatures");
+        reasons.push(`Current temperatures (${Math.round(temp)}°C) are mild with low cold-exposure stress.`);
+        recommendations.push("Standard comfortable clothing is sufficient; keep a light layer handy if temperatures dip overnight.");
+      }
+
+      if (wind >= 25) {
+        score += 20;
+        factors.push(`Strong Wind (${Math.round(wind)} km/h)`);
+        reasons.push("Brisk winds accelerate heat loss and amplify wind chill.");
+        recommendations.push("Add a windproof outer shell to block heat loss.");
+      } else if (wind >= 15) {
+        score += 8;
+        factors.push("Breezy");
+      }
+
+      if (isSnow || precip > 0.5) {
+        score += isSnow ? 22 : 12;
+        factors.push(isSnow ? "Active Snow" : "Wet Conditions");
+        reasons.push(isSnow ? "Snowfall can reduce visibility and create slippery surfaces." : "Wet conditions increase chill if clothing becomes damp.");
+        recommendations.push(isSnow ? "Wear insulated, high-traction footwear and check road advisories before travel." : "Carry waterproof protection to stay dry.");
+      }
+
+      if (today.min_c != null && today.min_c <= 2 && temp > 2) {
+        score += 10;
+        factors.push("Overnight Freeze");
+        recommendations.push(`Temperatures are forecast to drop near ${Math.round(today.min_c)}°C—prepare warm bedding and protect exposed pipes.`);
+      }
+
+      score = Math.min(100, Math.max(10, score));
+      const level = score >= 65 ? "High" : score >= 38 ? "Moderate" : "Low";
+
+      return {
+        level,
+        score,
+        factors,
+        reasons,
+        recommendations: recommendations.slice(0, 3),
+        method: "Transparent heuristic: temperature, feels-like, wind speed & precipitation"
+      };
+    }
+
+    async function fetchDirectOpenMeteo(city) {
+      const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`);
+      if (!geoRes.ok) throw new Error("Unable to reach Open-Meteo geocoding service.");
+      const geoData = await geoRes.json();
+      if (!geoData.results || geoData.results.length === 0) {
+        throw new Error(`Could not find "${city}". Try another city name.`);
+      }
+      const loc = geoData.results[0];
+
+      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
+      const wxRes = await fetch(wxUrl);
+      if (!wxRes.ok) throw new Error("Unable to fetch live weather forecast.");
+      const wx = await wxRes.json();
+
+      const current = {
+        temperature_c: wx.current.temperature_2m,
+        feels_like_c: wx.current.apparent_temperature,
+        humidity_percent: wx.current.relative_humidity_2m,
+        wind_kmh: wx.current.wind_speed_10m,
+        precipitation_mm: wx.current.precipitation,
+        weather_code: wx.current.weather_code
+      };
+
+      const today = {
+        min_c: wx.daily?.temperature_2m_min?.[0] ?? null,
+        max_c: wx.daily?.temperature_2m_max?.[0] ?? null,
+        precipitation_probability_max: wx.daily?.precipitation_probability_max?.[0] ?? null
+      };
+
+      const risk = evaluateColdHeuristic(current, today);
+
+      return {
+        location: { name: loc.name, admin1: loc.admin1 || "", country: loc.country || "" },
+        observed_at: wx.current.time ? wx.current.time.replace("T", " ") : "Just now",
+        current,
+        today,
+        risk
+      };
+    }
+
+    async function analyzeCity(city) {
+      $("error-box").classList.add("hidden");
+      $("loading-bar").classList.remove("hidden");
+      $("analyze-btn").disabled = true;
+
+      try {
+        let data = null;
+
+        // 1. Try custom FastAPI / AWS Lambda backend if configured
+        if (API_BASE) {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 2500);
+            const res = await fetch(`${API_BASE}/api/analyze?city=${encodeURIComponent(city)}`, { signal: controller.signal });
+            clearTimeout(timer);
+            if (res.ok) {
+              data = await res.json();
+              usingBackend = true;
+              $("connection-label").textContent = "Live · AWS API";
+            }
+          } catch (_) {
+            // Silently fall back to direct Open-Meteo
+          }
+        }
+
+        // 2. Fallback to direct Open-Meteo API
+        if (!data) {
+          data = await fetchDirectOpenMeteo(city);
+          usingBackend = false;
+          $("connection-label").textContent = "Live · Open-Meteo";
+        }
+
+        latestData = data;
+        renderDashboard(data);
+      } catch (err) {
+        $("error-text").textContent = err.message || "Could not load weather data. Please try again.";
+        $("error-box").classList.remove("hidden");
+      } finally {
+        $("loading-bar").classList.add("hidden");
+        $("analyze-btn").disabled = false;
+      }
+    }
+
+    function renderDashboard(data) {
+      const c = data.current;
+      const risk = data.risk;
+      const locText = [data.location.name, data.location.admin1, data.location.country].filter(Boolean).join(", ");
+      const iconHTML = getWeatherSVG(c.weather_code);
+      const caption = weatherDescription(c.weather_code);
+
+      // Update particle intensity
+      currentRiskMode = risk.level;
+
+      // Update Hero Snapshot
+      $("hero-city").textContent = data.location.name;
+      $("hero-temp").textContent = `${Math.round(c.temperature_c)}°`;
+      $("hero-caption").textContent = caption;
+      $("hero-weather-icon").innerHTML = iconHTML;
+      $("hero-cue").textContent = risk.recommendations?.[0] || "Check local conditions before heading out.";
+
+      const badge = $("hero-risk-badge");
+      if (risk.level === "High") {
+        badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-200 border border-rose-400/35";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span>High Risk`;
+      } else if (risk.level === "Moderate") {
+        badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/35";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span>Moderate Risk`;
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>Low Risk`;
+      }
+
+      // Main Conditions Card
+      $("location-label").textContent = locText;
+      $("observed-at").textContent = `Observed ${data.observed_at}`;
+      $("temperature").textContent = `${Math.round(c.temperature_c)}°`;
+      $("weather-caption").textContent = caption;
+      $("main-weather-icon").innerHTML = iconHTML;
+
+      $("feels-like").textContent = `${c.feels_like_c.toFixed(1)}°C`;
+      $("humidity").textContent = `${c.humidity_percent ?? "--"}%`;
+      $("wind").textContent = `${Math.round(c.wind_kmh ?? 0)} km/h`;
+      $("precipitation").textContent = `${c.precipitation_mm ?? 0} mm`;
+
+      // Today's Range Bar
+      const minT = data.today.min_c;
+      const maxT = data.today.max_c;
+      $("min-temp").textContent = minT == null ? "--°" : `${Math.round(minT)}°`;
+      $("max-temp").textContent = maxT == null ? "--°" : `${Math.round(maxT)}°`;
+      $("rain-chance").textContent = data.today.precipitation_probability_max == null ? "--%" : `${data.today.precipitation_probability_max}%`;
+
+      if (minT != null && maxT != null && maxT > minT) {
+        const pct = Math.min(100, Math.max(0, ((c.temperature_c - minT) / (maxT - minT)) * 100));
+        $("temp-marker").style.left = `${pct}%`;
+      } else {
+        $("temp-marker").style.left = "50%";
+      }
+
+      // Explainable Risk Gauge
+      const score = risk.score ?? (risk.level === "High" ? 88 : risk.level === "Moderate" ? 55 : 22);
+      const arcLen = 251.3;
+      const offset = arcLen - (arcLen * (score / 100));
+      const arc = $("gauge-arc-fill");
+      arc.style.strokeDashoffset = offset;
+
+      const riskTitle = $("risk-level");
+      if (risk.level === "High") {
+        arc.style.stroke = "#fb7185";
+        riskTitle.className = "font-display font-extrabold text-3xl text-rose-400 leading-none";
+      } else if (risk.level === "Moderate") {
+        arc.style.stroke = "#fbbf24";
+        riskTitle.className = "font-display font-extrabold text-3xl text-amber-300 leading-none";
+      } else {
+        arc.style.stroke = "#34d399";
+        riskTitle.className = "font-display font-extrabold text-3xl text-emerald-400 leading-none";
+      }
+      riskTitle.textContent = `${risk.level} Risk`;
+      $("risk-score-label").textContent = `Index ${score} / 100`;
+
+      // Factors Pills
+      const factors = risk.factors && risk.factors.length ? risk.factors : [risk.level + " Cold Risk"];
+      $("risk-factors").innerHTML = factors
+        .map(f => `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-cyan-400/10 text-cyan-200 border border-cyan-300/20">${f}</span>`)
+        .join("");
+
+      $("risk-summary").textContent = (risk.reasons || []).join(" ");
+
+      // Recommendations List
+      const recs = risk.recommendations && risk.recommendations.length
+        ? risk.recommendations
+        : ["Stay aware of changing local weather conditions."];
+      $("risk-recommendations").innerHTML = recs
+        .map(r => `<li class="flex items-start gap-2.5"><span class="w-1.5 h-1.5 rounded-full bg-cyan-300 mt-1.5 shrink-0"></span><span>${r}</span></li>`)
+        .join("");
+    }
+
+    // =========================================================================
+    // 4. Interactive Readiness Checklist (with localStorage persistence)
+    // =========================================================================
+    const CHECKLIST_KEY = "frostguard_checklist_v1";
+    const checkboxes = document.querySelectorAll("[data-check-id]");
+
+    function updateChecklistUI() {
+      const total = checkboxes.length;
+      const checked = Array.from(checkboxes).filter(cb => cb.checked).length;
+      const pct = Math.round((checked / total) * 100);
+
+      $("checklist-progress").textContent = `${checked} of ${total} ready`;
+      $("checklist-percent").textContent = `${pct}%`;
+
+      const circumference = 163.36;
+      $("checklist-ring").style.strokeDashoffset = circumference - (circumference * pct) / 100;
+
+      const copy = $("checklist-status-copy");
+      if (checked === 0) {
+        copy.textContent = "Small steps make cold weather much easier to handle. Tick off each item as you prepare for the day.";
+      } else if (checked < total) {
+        copy.textContent = "Great progress—you're building a safer, warmer plan for today's conditions.";
+      } else {
+        copy.textContent = "All set! You've completed your FrostGuard readiness checklist for today.";
+      }
+
+      // Persist state
+      const state = {};
+      checkboxes.forEach(cb => state[cb.dataset.checkId] = cb.checked);
+      try { localStorage.setItem(CHECKLIST_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function loadChecklist() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || "{}");
+        checkboxes.forEach(cb => {
+          if (saved[cb.dataset.checkId]) cb.checked = true;
+        });
+      } catch (_) {}
+      updateChecklistUI();
+    }
+
+    checkboxes.forEach(cb => cb.addEventListener("change", updateChecklistUI));
+    $("reset-checklist").addEventListener("click", () => {
+      checkboxes.forEach(cb => cb.checked = false);
+      updateChecklistUI();
+    });
+
+    // =========================================================================
+    // 5. Context-Aware Guided Safety Assistant
+    // =========================================================================
+    function generateLocalAssistantReply(message) {
+      const msg = message.toLowerCase();
+      const city = latestData?.location?.name || "your area";
+      const temp = latestData?.current?.temperature_c;
+      const wind = latestData?.current?.wind_kmh;
+      const risk = latestData?.risk?.level || "Low";
+
+      // Urgent medical escalation
+      if (/(frostbite|hypothermia|numb|numbness|confusion|slurred|severe shivering|unconscious|blue skin)/.test(msg)) {
+        return {
+          urgent: true,
+          text: "⚠️ Urgent Safety Notice: Symptoms like numbness, pale/hard skin, confusion, slurred speech, or uncontrollable shivering can indicate frostbite or hypothermia. Move to a warm, dry place immediately, remove wet clothing, warm gently (avoid rubbing or direct intense heat), and seek professional medical or emergency services right away."
+        };
+      }
+
+      // Clothing advice
+      if (/(wear|cloth|jacket|layer|coat|dress|glove)/.test(msg)) {
+        if (temp != null && temp <= 2) {
+          return { text: `In ${city} (${Math.round(temp)}°C, ${risk} risk), use a 3-layer system: a moisture-wicking thermal base, a fleece or wool mid-layer, and an insulated windproof jacket. Don't forget insulated gloves, a hat covering your ears, and warm socks.` };
+        }
+        if (temp != null && temp <= 12) {
+          return { text: `For ${city} (${Math.round(temp)}°C, wind ${Math.round(wind || 0)} km/h), a comfortable base layer with a sweater and a light wind-resistant jacket works well. Bring a scarf if you'll be out after sunset.` };
+        }
+        return { text: `${city} is currently mild (${temp != null ? Math.round(temp) + "°C" : "pleasant"}). Light, breathable clothing is fine, with a light outer layer handy if evening temperatures cool down.` };
+      }
+
+      // Travel checklist
+      if (/(travel|drive|car|road|commute|trip)/.test(msg)) {
+        return { text: `Winter travel checklist for ${city} (${risk} risk): 1) Check official road and weather advisories before leaving. 2) Keep your phone charged and carry a power bank. 3) Pack water, a warm blanket, and a flashlight in your vehicle. 4) Allow extra braking distance if roads are wet, icy, or foggy.` };
+      }
+
+      // Older family members / vulnerable groups
+      if (/(older|elderly|senior|parent|grandparent|family|neighbor)/.test(msg)) {
+        return { text: `To support older family members in ${city}: check that indoor living spaces stay comfortably heated, ensure they have easy-to-wear warm layers and non-slip indoor footwear, confirm essential medications and groceries are stocked, and schedule a quick daily check-in call during colder spells.` };
+      }
+
+      // Default context-aware response
+      return {
+        text: `For ${city}, conditions are currently ${temp != null ? Math.round(temp) + "°C" : "being monitored"} with a ${risk.toLowerCase()} preparedness risk. You can ask me about what to wear, a winter travel checklist, helping older family members, or cold-weather warning signs.`
+      };
+    }
+
+    function appendChatMessage(role, text, urgent = false) {
+      const container = $("chat-messages");
+      const wrap = document.createElement("div");
+
+      if (role === "user") {
+        wrap.className = "flex justify-end";
+        wrap.innerHTML = `<div class="bg-gradient-to-r from-cyan-400/20 to-sky-500/20 border border-cyan-300/25 rounded-2xl rounded-tr-sm px-4 py-3 max-w-xl text-sm text-white"></div>`;
+        wrap.querySelector("div").textContent = text;
+      } else {
+        wrap.className = "flex items-start gap-3";
+        const bubbleClass = urgent
+          ? "bg-rose-500/15 border border-rose-400/35 text-rose-100"
+          : "glass-subtle text-slate-200";
+        wrap.innerHTML = `
+          <div class="w-9 h-9 rounded-xl ${urgent ? "bg-rose-500/20 border-rose-400/40 text-rose-300" : "bg-cyan-400/15 border-cyan-300/25 text-cyan-300"} border flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2.5L4.5 5.5v6.2c0 4.7 3.2 8.8 7.5 9.8 4.3-1 7.5-5.1 7.5-9.8V5.5L12 2.5z"/>
+            </svg>
+          </div>
+          <div class="${bubbleClass} rounded-2xl rounded-tl-sm px-4 py-3 max-w-2xl">
+            <div class="text-xs font-semibold ${urgent ? "text-rose-300" : "text-cyan-300"} mb-1">FrostGuard Assistant</div>
+            <p class="text-sm leading-relaxed"></p>
+          </div>`;
+        wrap.querySelector("p").textContent = text;
+      }
+
+      container.appendChild(wrap);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function showTypingIndicator() {
+      const container = $("chat-messages");
+      const el = document.createElement("div");
+      el.id = "typing-indicator";
+      el.className = "flex items-start gap-3";
+      el.innerHTML = `
+        <div class="w-9 h-9 rounded-xl bg-cyan-400/15 border border-cyan-300/25 flex items-center justify-center text-cyan-300 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2.5L4.5 5.5v6.2c0 4.7 3.2 8.8 7.5 9.8 4.3-1 7.5-5.1 7.5-9.8V5.5L12 2.5z"/>
+          </svg>
+        </div>
+        <div class="glass-subtle rounded-2xl rounded-tl-sm px-4 py-3.5 flex items-center gap-1.5">
+          <span class="typing-dot w-2 h-2 rounded-full bg-cyan-300"></span>
+          <span class="typing-dot w-2 h-2 rounded-full bg-cyan-300"></span>
+          <span class="typing-dot w-2 h-2 rounded-full bg-cyan-300"></span>
+        </div>`;
+      container.appendChild(el);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+      const el = $("typing-indicator");
+      if (el) el.remove();
+    }
+
+    async function handleChatSend(message) {
+      appendChatMessage("user", message);
+      showTypingIndicator();
+
+      try {
+        if (usingBackend && API_BASE) {
+          const res = await fetch(`${API_BASE}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message,
+              city: latestData?.location?.name || null,
+              risk_level: latestData?.risk?.level || null,
+              temperature_c: latestData?.current?.temperature_c ?? null
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            removeTypingIndicator();
+            appendChatMessage("bot", data.answer);
+            return;
+          }
+        }
+      } catch (_) {
+        // Fallback to local rule-based assistant
+      }
+
+      // Smooth simulated response delay for natural feel
+      setTimeout(() => {
+        removeTypingIndicator();
+        const reply = generateLocalAssistantReply(message);
+        appendChatMessage("bot", reply.text, Boolean(reply.urgent));
+      }, 420);
+    }
+
+    // =========================================================================
+    // 6. Event Listeners & Initial Load
+    // =========================================================================
+    $("search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const city = $("city-input").value.trim();
+      if (city.length >= 2) analyzeCity(city);
+    });
+
+    document.querySelectorAll(".city-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const city = btn.dataset.city;
+        $("city-input").value = city;
+        analyzeCity(city);
+      });
+    });
+
+    $("chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = $("chat-input");
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = "";
+      handleChatSend(msg);
+    });
+
+    document.querySelectorAll(".prompt-chip").forEach(btn => {
+      btn.addEventListener("click", () => handleChatSend(btn.dataset.prompt));
+    });
+
+    // Initialize
+    loadChecklist();
+    analyzeCity("Rajkot");
+  </script>
+</body>
+</html>
